@@ -1,0 +1,4 @@
+image_id,sample_id,condition,uri,pixel_size_um
+I001,S001,control,raw/a.txt,0.5
+I002,S001,control,raw/b.txt,0.5
+I003,S002,treated,raw/c.txt,0.25

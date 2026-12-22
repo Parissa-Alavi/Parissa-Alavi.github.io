@@ -973,3 +973,12 @@ a {
   color: var(--text);
   border-color: var(--text);
 }
+
+/* New experimental section; original style rules are preserved. */
+.experimental-showcase .project-figure {background:#fff;}
+.experimental-showcase .project-figure img {object-fit:contain;padding:10px;}
+.experimental-caption {font-size:.79rem;color:var(--muted);margin-top:1rem;}
+.experimental-bridge {margin-top:1.5rem;padding:1.5rem;background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);}
+.experimental-bridge h3 {margin:0 0 .6rem;}
+.experimental-bridge p {color:var(--muted);margin:0 0 .8rem;}
+.experimental-source {font-size:.78rem;color:var(--subtle);margin-top:1.4rem;}
