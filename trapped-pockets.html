@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case study: an open, reproducible dataset by Parissa Alavi</title>
+<meta name="description" content="How a 14.2 GB simulation dataset was published with a Snakemake workflow, notebooks, an open licence and a DOI.">
+<meta name="theme-color" content="#e7ebed">
+<link rel="canonical" href="https://parissa-alavi.github.io/trapped-pockets.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Case study: an open, reproducible dataset by Parissa Alavi">
+<meta property="og:description" content="How a 14.2 GB simulation dataset was published with a Snakemake workflow, notebooks, an open licence and a DOI.">
+<meta property="og:url" content="https://parissa-alavi.github.io/trapped-pockets.html">
+<meta property="og:image" content="https://parissa-alavi.github.io/assets/social-preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script defer src="script.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="index.html">Parissa Alavi</a>
+<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav class="site-nav" id="nav" aria-label="Main"><a href="projects.html">Projects</a><a href="index.html#experience">Experience</a><a href="index.html#publications">Publications</a><a href="cv.html">CV</a><a href="fr.html" lang=fr hreflang=fr>Français</a></nav>
+</div></header>
+<main id="main">
+<div class="page-head"><div class="wrap"><h1>From simulation code to an open dataset</h1><p>How I published the data, code and workflow behind a journal article on lubricant trapped between rough metal surfaces.</p><div class="actions"><a class="button" href="https://doi.org/10.5281/zenodo.20649860" target="_blank" rel="noopener noreferrer">Open dataset on Zenodo</a><a href="https://doi.org/10.1016/j.triboint.2025.111142" target="_blank" rel="noopener noreferrer">Read the paper</a></div></div></div>
+<section><div class="wrap">
+<figure class="wide-figure"><img src="assets/contact_types.webp" alt="Rough surfaces before and after contact, showing lubricated contact, free lubricant, dry contact and a trapped pocket"><figcaption>The research question: how do trapped pockets of lubricant affect contact and friction?</figcaption></figure>
+<div class="two"><div class="prose"><h2>What is in the archive</h2><p>The dataset is one 14.2 GB archive with three parts. Running <code>snakemake</code> reproduces the results, so the steps don’t depend on one person’s memory.</p></div>
+<pre class="tree"><b>data/</b>        simulation outputs
+<b>notebooks/</b>   Jupyter notebooks for
+             surface analysis
+<b>workflows/</b>   Python simulation code
+  <b>input/</b>     simulation inputs</pre></div>
+</div></section>
+<section class="tint"><div class="wrap"><div class="section-head"><h2>How the data moves</h2></div><ol class="steps"><li><strong>Simulate</strong><span>Python inputs run on my extended version of TAMAAS.</span></li><li><strong>Automate</strong><span>Snakemake runs each step in order.</span></li><li><strong>Analyse</strong><span>Notebooks analyse the surface topographies.</span></li><li><strong>Archive</strong><span>Data, notebooks and workflow go to Zenodo.</span></li><li><strong>Connect</strong><span>The record links to the paper and source code.</span></li></ol></div></section>
+<section><div class="wrap">
+<div class="two"><div><h2>How it follows the FAIR principles</h2><ul class="checks"><li><strong>Findable:</strong> it has a DOI, <a href="https://doi.org/10.5281/zenodo.20649860" target="_blank" rel="noopener noreferrer">10.5281/zenodo.20649860</a>.</li><li><strong>Accessible:</strong> anyone can download it.</li><li><strong>Interoperable:</strong> it uses Python and Jupyter, and links to the paper and software.</li><li><strong>Reusable:</strong> it has a CC BY 4.0 licence and an automated workflow.</li></ul></div>
+<div class="prose"><h2>My part</h2><p>I am first author of the paper and the dataset, and I added hydrostatic pressure to the TAMAAS solver. The dataset’s co-authors are Guillaume Anciaux and Jean-François Molinari.</p><p>TAMAAS was created at EPFL’s Computational Solid Mechanics Laboratory and is described in its <a href="https://doi.org/10.21105/joss.02121" target="_blank" rel="noopener noreferrer">original publication</a>.</p><p><a href="https://gitlab.com/parissa_al/tamaas" target="_blank" rel="noopener noreferrer">Extended source code on GitLab</a><br><a href="https://archive.softwareheritage.org/swh:1:rev:3d7b3540b34a38d048b40e11d420a851e0627b7d" target="_blank" rel="noopener noreferrer">Archived code on Software Heritage</a></p><p class="muted">Funded by Innosuisse, grant 100.777 IP-ENG.</p></div></div>
+</div></section>
+</main>
+<footer class="site-footer" id="contact"><div class="wrap">
+<h2>Get in touch</h2>
+<a class="mail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=ParissaAlavi@gmail.com" target="_blank" rel="noopener noreferrer">ParissaAlavi@gmail.com</a>
+<ul><li><a href="https://www.linkedin.com/in/parissa-alavi-0193b795/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li><li><a href="https://gitlab.com/parissa_al/tamaas" target="_blank" rel="noopener noreferrer">GitLab</a></li><li><a href="https://github.com/Parissa-Alavi" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul>
+<small>© 2026 Parissa Alavi, Lausanne</small>
+</div></footer>
+</body>
+</html>

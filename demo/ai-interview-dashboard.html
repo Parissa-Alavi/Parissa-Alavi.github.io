@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview analysis dashboard (synthetic data demo)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e4e4e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --text-tertiary: #8a8a8a;
+  --accent: #257de0;
+  --muted-bar: #c9c9c5;
+  --pos: #257de0;
+  --mid: #d6d6d2;
+  --neg: #ec4647;
+  --chip-on: #191919;
+  --chip-on-text: #ffffff;
+  --warn-bg: #fff6df;
+  --warn-text: #6b4c00;
+  --seq: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --border: #2c2c2c; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-tertiary: #7a7a7a;
+    --accent: #338ced; --muted-bar: #4a4a4a; --pos: #338ced; --mid: #4a4a4a; --neg: #eb6263;
+    --chip-on: #efefef; --chip-on-text: #191919; --warn-bg: #3a2f12; --warn-text: #f3d38a;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --border: #2c2c2c; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-tertiary: #7a7a7a;
+  --accent: #338ced; --muted-bar: #4a4a4a; --pos: #338ced; --mid: #4a4a4a; --neg: #eb6263;
+  --chip-on: #efefef; --chip-on-text: #191919; --warn-bg: #3a2f12; --warn-text: #f3d38a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.meta { color: var(--text-secondary); font-size: 13px; }
+.conf { margin-left: auto; font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border);
+  padding: 3px 8px; border-radius: 999px; }
+button.theme { font: inherit; font-size: 12px; background: none; border: 1px solid var(--border); color: var(--text-secondary);
+  border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px;
+  position: sticky; top: 0; z-index: 5; }
+.fgroup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.flabel { font-size: 12px; color: var(--text-secondary); margin-right: 2px; }
+.chip { font: inherit; font-size: 13px; border: 1px solid var(--border); background: transparent; color: var(--text-primary);
+  border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-text); border-color: var(--chip-on); }
+select, input[type=date], input[type=search] { font: inherit; font-size: 13px; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.reset { font: inherit; font-size: 13px; background: none; border: none; color: var(--accent); cursor: pointer; padding: 4px; }
+
+.notice { background: var(--warn-bg); color: var(--warn-text); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.kpi .v { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 12px; color: var(--text-secondary); }
+.kpi .s { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 620; }
+.card .sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 12px; }
+.card .foot { font-size: 12px; color: var(--text-tertiary); margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.card .foot > * { white-space: nowrap; }
+.card .foot .note { white-space: normal; flex-basis: 100%; }
+.linkbtn { font: inherit; font-size: 12px; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+/* horizontal bars */
+.hbars { display: grid; grid-template-columns: minmax(120px, 38%) 1fr; row-gap: 6px; column-gap: 10px; align-items: center; }
+.hbars .lab { font-size: 13px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.hbars .track { height: 18px; display: flex; align-items: center; }
+.hbars .inner { width: calc(100% - 100px); height: 100%; display: flex; align-items: center; }
+.hbars .bar { position: relative; height: 14px; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbars .bar .val { position: absolute; left: calc(100% + 6px); top: -1px; }
+.hbars .bar.muted { background: var(--muted-bar); }
+.hbars .val { font-size: 12px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hbars .row-hit { display: contents; }
+.hit:hover .bar, .hit:focus .bar, .hit:focus-visible .bar { filter: brightness(1.12); outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.hit { cursor: default; outline: none; }
+
+/* vertical bars */
+.vbars { display: flex; align-items: flex-end; gap: 2px; height: 170px; border-bottom: 1px solid var(--grid); padding-top: 18px; }
+.vbars .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.vbars .bar { width: 100%; max-width: 46px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 1px; }
+.vbars .bar.muted { background: var(--muted-bar); }
+.vbars .top { font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+.vaxis { display: flex; gap: 2px; margin-top: 4px; }
+.vaxis div { flex: 1; text-align: center; font-size: 11px; color: var(--text-secondary); min-width: 0; white-space: nowrap; overflow: visible; }
+
+/* stacked 100% bars */
+.stack-rows { display: grid; grid-template-columns: 70px 1fr 42px; row-gap: 8px; column-gap: 10px; align-items: center; }
+.stack { display: flex; gap: 2px; height: 18px; }
+.stack .seg { height: 100%; }
+.stack .seg:first-child { border-radius: 4px 0 0 4px; }
+.stack .seg:last-child { border-radius: 0 4px 4px 0; }
+.stack .seg:only-child { border-radius: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* heatmap */
+.hm-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 13px; }
+.hm-wrap { overflow-x: auto; }
+table.hm { border-collapse: separate; border-spacing: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.hm th { font-weight: 500; color: var(--text-secondary); padding: 4px 6px; text-align: center; white-space: nowrap; }
+table.hm th.rowh { text-align: right; color: var(--text-primary); max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+table.hm td { width: 64px; height: 26px; text-align: center; border-radius: 3px; cursor: default; }
+table.hm td:hover, table.hm td:focus { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+
+/* table */
+.tbl-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.data th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 600;
+  padding: 7px 10px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+table.data td:nth-child(-n+4) { white-space: nowrap; }
+table.data td { padding: 6px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.data tr:hover td { background: var(--surface-0); }
+
+#tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  max-width: 300px; display: none; }
+#tip .tv { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#tip .tl { color: var(--text-secondary); }
+.empty { color: var(--text-tertiary); font-size: 13px; padding: 12px 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 600px) { .filters { position: static; } .conf { margin-left: 0; } .kpis { grid-template-columns: 1fr 1fr; }
+  .hbars .lab { white-space: normal; line-height: 1.2; } }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <p style="margin:0 0 10px;font-size:13px"><a href="../projects.html" style="color:var(--accent)">← Back to Parissa Alavi’s portfolio</a> · <a href="generate_synthetic_data.py" style="color:var(--accent)">Data generator (Python)</a></p>
+  <header>
+    <h1>How researchers use AI: interview dashboard</h1>
+    <span class="meta" id="meta"></span>
+    <span class="conf">Demo · synthetic data</span>
+    <button class="theme" id="themeBtn" type="button">Theme</button>
+  </header>
+
+  <div class="notice"><strong>Every record here is invented.</strong> The data come from a seeded script and do not describe any real person, laboratory or institution. The page demonstrates the method: a codebook, validation, interactive analysis, and hiding of groups with fewer than 5 interviews.</div>
+
+  <div class="filters" role="region" aria-label="Filters">
+    <div class="fgroup"><span class="flabel">Period</span>
+      <select id="fPreset" aria-label="Period preset">
+        <option value="all">All interviews</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="custom">Custom…</option>
+      </select>
+      <input type="date" id="fFrom" aria-label="From date" hidden>
+      <input type="date" id="fTo" aria-label="To date" hidden>
+    </div>
+    <div class="fgroup" id="fFaculty"><span class="flabel">Domain</span></div>
+    <div class="fgroup"><span class="flabel">Respondent</span>
+      <select id="fRole" aria-label="Respondent group"><option value="">All roles</option></select>
+    </div>
+    <button class="reset" id="fReset" type="button">Reset</button>
+  </div>
+
+  <div id="notice"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <section class="card wide"><h2>Interviews per week</h2><p class="sub">Number of interviews held each week (Monday start)</p><div id="cWeeks"></div></section>
+
+    <section class="card"><h2>Attitude towards AI, by domain</h2><p class="sub">Share of each domain's interviews</p><div id="cAttitude"></div></section>
+    <section class="card"><h2>AI delegation level</h2><p class="sub">How much of a task the researcher hands to AI (L0–L4)</p><div id="cDelegation"></div></section>
+
+    <section class="card"><h2>Role AI plays</h2><p class="sub">Main role, one per interview</p><div id="cRole"></div></section>
+    <section class="card"><h2>Group coverage</h2><p class="sub">Research groups interviewed, out of those invited</p><div id="cCoverage"></div></section>
+
+    <section class="card"><h2>AI tools used</h2><p class="sub">Share of interviews mentioning each tool</p><div id="c_ai_tools"></div></section>
+    <section class="card"><h2>Research stages where AI is used</h2><p class="sub">Share of interviews</p><div id="c_research_stage"></div></section>
+
+    <section class="card"><h2>Reported benefits</h2><p class="sub">Share of interviews</p><div id="c_reported_benefit"></div></section>
+    <section class="card"><h2>Main barriers</h2><p class="sub">Share of interviews</p><div id="c_main_barrier"></div></section>
+
+    <section class="card wide"><h2>Desired AI capabilities</h2><p class="sub">Share of interviews · candidates for pilot projects</p><div id="c_desired_ai_capability"></div></section>
+
+    <section class="card wide"><h2>Compare groups</h2>
+      <p class="sub">Share of each column's interviews that mention a value. Darker = more common.</p>
+      <div class="hm-controls">
+        <label>Show <select id="hmField"></select></label>
+        <label>across <select id="hmBy">
+          <option value="faculty">domain</option>
+          <option value="role_group">respondent group</option>
+          <option value="ai_attitude">attitude</option>
+          <option value="ai_delegation">delegation level</option>
+        </select></label>
+      </div>
+      <div class="hm-wrap" id="cHeat"></div>
+    </section>
+
+    <section class="card wide"><h2>Interviews</h2>
+      <p class="sub">The filtered interviews, one per row: the table view of every chart above. Click a column to sort it. Individual records appear only because they are invented; a release of real data would leave this table out.</p>
+      <div class="hm-controls"><input type="search" id="tSearch" placeholder="Search group, tool, barrier…" aria-label="Search interviews" style="min-width:260px"></div>
+      <div class="tbl-wrap"><table class="data" id="tbl"></table></div>
+    </section>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const DATA = {"seed": 7, "interviews": [{"id": "DEMO-110", "date": "2030-01-07", "lab": "Engineering group 22", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality", "reliability", "cost", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-007", "date": "2030-01-08", "lab": "Engineering group 19", "faculty": "Engineering", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["image_analysis_tool"], "research_stage": ["literature_review"], "reported_benefit": ["learning_support", "writing_quality", "task_automation"], "main_barrier": ["reliability", "cost"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-012", "date": "2030-01-08", "lab": "Engineering group 01", "faculty": "Engineering", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["writing_quality"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["secure_hosted_ai", "training", "analysis_automation"]}, {"id": "DEMO-026", "date": "2030-01-09", "lab": "Social sciences group 07", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["coding", "data_analysis", "writing"], "reported_benefit": ["writing_quality", "error_detection"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["research_data_management", "training"]}, {"id": "DEMO-050", "date": "2030-01-09", "lab": "Humanities group 03", "faculty": "Humanities", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["training", "reliable_citations"]}, {"id": "DEMO-035", "date": "2030-01-10", "lab": "Computing group 17", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "ideation"], "reported_benefit": ["learning_support"], "main_barrier": ["confidentiality", "skills_gap", "cost"], "desired_ai_capability": ["research_data_management", "training"]}, {"id": "DEMO-045", "date": "2030-01-10", "lab": "Social sciences group 05", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model", "local_open_model"], "research_stage": ["literature_review", "data_analysis", "ideation", "experimental_design"], "reported_benefit": ["time_saving", "writing_quality", "task_automation"], "main_barrier": ["cost"], "desired_ai_capability": ["training"]}, {"id": "DEMO-048", "date": "2030-01-10", "lab": "Engineering group 15", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["reproducibility"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-058", "date": "2030-01-11", "lab": "Social sciences group 13", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "coding", "writing", "experimental_design"], "reported_benefit": ["writing_quality"], "main_barrier": ["skills_gap", "integration_effort"], "desired_ai_capability": ["training"]}, {"id": "DEMO-065", "date": "2030-01-14", "lab": "Life sciences group 18", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "training"]}, {"id": "DEMO-074", "date": "2030-01-14", "lab": "Physical sciences group 22", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "image_analysis_tool"], "research_stage": ["literature_review", "coding"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-111", "date": "2030-01-14", "lab": "Computing group 11", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool", "institution_hosted_model"], "research_stage": ["not_reported"], "reported_benefit": ["error_detection"], "main_barrier": ["cost"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-092", "date": "2030-01-15", "lab": "Life sciences group 05", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["literature_search_tool", "local_open_model", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["skills_gap", "cost", "integration_effort"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-067", "date": "2030-01-16", "lab": "Computing group 14", "faculty": "Computing", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["ideation"], "reported_benefit": ["learning_support", "writing_quality"], "main_barrier": ["confidentiality", "skills_gap", "reproducibility"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-079", "date": "2030-01-16", "lab": "Engineering group 27", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["coding_assistant"], "research_stage": ["coding", "data_analysis"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["reliability", "reproducibility"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-103", "date": "2030-01-16", "lab": "Engineering group 22", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["coding", "validation"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["analysis_automation", "reliable_citations"]}, {"id": "DEMO-027", "date": "2030-01-18", "lab": "Physical sciences group 23", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "data_analysis", "writing", "ideation"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-041", "date": "2030-01-18", "lab": "Life sciences group 11", "faculty": "Life sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "experimental_design"], "reported_benefit": ["learning_support"], "main_barrier": ["reproducibility"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-011", "date": "2030-01-21", "lab": "Social sciences group 08", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "lab_partner", "ai_delegation": "unknown", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["coding", "ideation", "experimental_design"], "reported_benefit": ["writing_quality"], "main_barrier": ["not_reported"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "training"]}, {"id": "DEMO-040", "date": "2030-01-21", "lab": "Life sciences group 26", "faculty": "Life sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review"], "reported_benefit": ["time_saving"], "main_barrier": ["not_reported"], "desired_ai_capability": ["training", "reliable_citations"]}, {"id": "DEMO-031", "date": "2030-01-22", "lab": "Life sciences group 01", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "writing"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["confidentiality", "reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-053", "date": "2030-01-22", "lab": "Computing group 05", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis", "validation"], "reported_benefit": ["task_automation", "error_detection"], "main_barrier": ["reliability", "skills_gap", "integration_effort"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-071", "date": "2030-01-22", "lab": "Engineering group 13", "faculty": "Engineering", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["validation"], "reported_benefit": ["writing_quality"], "main_barrier": ["skills_gap", "integration_effort"], "desired_ai_capability": ["research_data_management", "analysis_automation"]}, {"id": "DEMO-068", "date": "2030-01-23", "lab": "Engineering group 23", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "image_analysis_tool"], "research_stage": ["data_analysis", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "writing_quality", "task_automation", "error_detection"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "training"]}, {"id": "DEMO-080", "date": "2030-01-23", "lab": "Physical sciences group 20", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool", "institution_hosted_model"], "research_stage": ["coding", "writing"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["confidentiality", "skills_gap"], "desired_ai_capability": ["training"]}, {"id": "DEMO-082", "date": "2030-01-23", "lab": "Engineering group 05", "faculty": "Engineering", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "microscope", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "writing", "experimental_design", "validation"], "reported_benefit": ["error_detection"], "main_barrier": ["reliability", "skills_gap"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-094", "date": "2030-01-23", "lab": "Engineering group 01", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "writing", "experimental_design"], "reported_benefit": ["learning_support", "writing_quality", "task_automation"], "main_barrier": ["reliability", "skills_gap", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-042", "date": "2030-01-24", "lab": "Life sciences group 16", "faculty": "Life sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "image_analysis_tool"], "research_stage": ["literature_review", "data_analysis", "writing"], "reported_benefit": ["learning_support", "error_detection"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai", "training", "reliable_citations"]}, {"id": "DEMO-032", "date": "2030-01-25", "lab": "Physical sciences group 10", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "data_analysis", "validation"], "reported_benefit": ["task_automation", "error_detection"], "main_barrier": ["not_reported"], "desired_ai_capability": ["training", "reliable_citations"]}, {"id": "DEMO-055", "date": "2030-01-25", "lab": "Engineering group 19", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["data_analysis", "ideation"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["analysis_automation", "reliable_citations"]}, {"id": "DEMO-029", "date": "2030-01-28", "lab": "Physical sciences group 12", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["data_analysis", "writing", "ideation"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["reliability"], "desired_ai_capability": ["training"]}, {"id": "DEMO-070", "date": "2030-01-28", "lab": "Life sciences group 02", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "secretary", "ai_delegation": "L3", "ai_attitude": "negative", "ai_tools": ["coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["writing", "ideation", "experimental_design"], "reported_benefit": ["time_saving"], "main_barrier": ["confidentiality", "reliability", "integration_effort"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "reliable_citations"]}, {"id": "DEMO-108", "date": "2030-01-28", "lab": "Life sciences group 18", "faculty": "Life sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "microscope", "ai_delegation": "L4", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "data_analysis", "ideation"], "reported_benefit": ["learning_support"], "main_barrier": ["reproducibility", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-113", "date": "2030-01-28", "lab": "Life sciences group 03", "faculty": "Life sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["data_analysis", "writing", "ideation", "validation"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["confidentiality", "reliability", "cost", "reproducibility"], "desired_ai_capability": ["research_data_management", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-033", "date": "2030-01-29", "lab": "Social sciences group 11", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "data_analysis", "writing"], "reported_benefit": ["learning_support", "error_detection"], "main_barrier": ["confidentiality", "reliability", "cost"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-064", "date": "2030-01-29", "lab": "Physical sciences group 12", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["reliability"], "desired_ai_capability": ["research_data_management", "training", "analysis_automation"]}, {"id": "DEMO-018", "date": "2030-01-30", "lab": "Life sciences group 09", "faculty": "Life sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["time_saving"], "main_barrier": ["confidentiality", "cost"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-022", "date": "2030-01-30", "lab": "Engineering group 18", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["coding_assistant", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "writing"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality", "reliability", "skills_gap"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-081", "date": "2030-01-30", "lab": "Life sciences group 25", "faculty": "Life sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "negative", "ai_tools": ["general_chatbot"], "research_stage": ["coding", "data_analysis", "writing", "ideation"], "reported_benefit": ["time_saving", "task_automation", "error_detection"], "main_barrier": ["cost"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-095", "date": "2030-01-30", "lab": "Computing group 03", "faculty": "Computing", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "image_analysis_tool"], "research_stage": ["writing"], "reported_benefit": ["task_automation"], "main_barrier": ["not_reported"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-047", "date": "2030-01-31", "lab": "Physical sciences group 13", "faculty": "Physical sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["coding_assistant", "literature_search_tool"], "research_stage": ["data_analysis"], "reported_benefit": ["time_saving"], "main_barrier": ["confidentiality", "reliability", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-076", "date": "2030-01-31", "lab": "Physical sciences group 21", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["coding_assistant", "institution_hosted_model", "local_open_model"], "research_stage": ["literature_review", "coding", "writing"], "reported_benefit": ["not_reported"], "main_barrier": ["cost", "reproducibility"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-098", "date": "2030-01-31", "lab": "Social sciences group 09", "faculty": "Social sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["literature_review", "data_analysis", "writing"], "reported_benefit": ["task_automation"], "main_barrier": ["skills_gap", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-039", "date": "2030-02-01", "lab": "Physical sciences group 12", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["coding", "writing", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "writing_quality", "error_detection"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-056", "date": "2030-02-01", "lab": "Engineering group 22", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "negative", "ai_tools": ["not_reported"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["learning_support"], "main_barrier": ["confidentiality", "reliability", "cost"], "desired_ai_capability": ["secure_hosted_ai", "reliable_citations"]}, {"id": "DEMO-073", "date": "2030-02-01", "lab": "Physical sciences group 16", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["writing_quality"], "main_barrier": ["cost"], "desired_ai_capability": ["training", "reliable_citations"]}, {"id": "DEMO-005", "date": "2030-02-04", "lab": "Humanities group 02", "faculty": "Humanities", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["coding_assistant", "literature_search_tool", "image_analysis_tool"], "research_stage": ["literature_review", "coding"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["training"]}, {"id": "DEMO-025", "date": "2030-02-04", "lab": "Social sciences group 04", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "local_open_model"], "research_stage": ["validation"], "reported_benefit": ["time_saving"], "main_barrier": ["reliability"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-052", "date": "2030-02-04", "lab": "Engineering group 09", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "unknown", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "image_analysis_tool"], "research_stage": ["data_analysis"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality", "skills_gap", "cost"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-100", "date": "2030-02-04", "lab": "Computing group 19", "faculty": "Computing", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "negative", "ai_tools": ["coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["time_saving"], "main_barrier": ["reliability", "skills_gap"], "desired_ai_capability": ["training"]}, {"id": "DEMO-106", "date": "2030-02-04", "lab": "Physical sciences group 07", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L4", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "writing", "ideation"], "reported_benefit": ["time_saving", "learning_support", "error_detection"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["research_data_management", "analysis_automation"]}, {"id": "DEMO-118", "date": "2030-02-04", "lab": "Engineering group 10", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "coding"], "reported_benefit": ["time_saving", "writing_quality"], "main_barrier": ["reproducibility"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-013", "date": "2030-02-05", "lab": "Engineering group 03", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "writing"], "reported_benefit": ["writing_quality"], "main_barrier": ["not_reported"], "desired_ai_capability": ["secure_hosted_ai", "training", "analysis_automation"]}, {"id": "DEMO-102", "date": "2030-02-05", "lab": "Life sciences group 07", "faculty": "Life sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "librarian", "ai_delegation": "L0", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "ideation"], "reported_benefit": ["time_saving"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-085", "date": "2030-02-06", "lab": "Engineering group 30", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "data_analysis", "ideation"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-006", "date": "2030-02-07", "lab": "Engineering group 09", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["literature_search_tool", "local_open_model", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "experimental_design"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-023", "date": "2030-02-07", "lab": "Social sciences group 16", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "experimental_design"], "reported_benefit": ["task_automation"], "main_barrier": ["confidentiality", "reliability", "cost"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-057", "date": "2030-02-07", "lab": "Engineering group 19", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["coding"], "reported_benefit": ["time_saving", "error_detection"], "main_barrier": ["confidentiality", "skills_gap"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-084", "date": "2030-02-08", "lab": "Engineering group 24", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "local_open_model"], "research_stage": ["literature_review", "writing", "experimental_design"], "reported_benefit": ["not_reported"], "main_barrier": ["not_reported"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-036", "date": "2030-02-11", "lab": "Computing group 13", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "ideation"], "reported_benefit": ["learning_support"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-104", "date": "2030-02-11", "lab": "Computing group 09", "faculty": "Computing", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["coding", "writing", "experimental_design"], "reported_benefit": ["error_detection"], "main_barrier": ["confidentiality", "reliability", "skills_gap"], "desired_ai_capability": ["research_data_management", "training"]}, {"id": "DEMO-120", "date": "2030-02-11", "lab": "Physical sciences group 21", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["literature_review"], "reported_benefit": ["time_saving", "task_automation", "error_detection"], "main_barrier": ["confidentiality", "reliability", "cost", "reproducibility"], "desired_ai_capability": ["training", "analysis_automation"]}, {"id": "DEMO-004", "date": "2030-02-12", "lab": "Physical sciences group 23", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L4", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "coding", "data_analysis", "ideation"], "reported_benefit": ["time_saving", "writing_quality"], "main_barrier": ["skills_gap", "cost"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-034", "date": "2030-02-12", "lab": "Engineering group 27", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["not_reported"], "research_stage": ["literature_review", "ideation"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["confidentiality", "reliability", "reproducibility"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-114", "date": "2030-02-12", "lab": "Engineering group 21", "faculty": "Engineering", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["time_saving", "learning_support", "writing_quality", "task_automation"], "main_barrier": ["confidentiality", "reliability", "skills_gap"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-119", "date": "2030-02-12", "lab": "Social sciences group 15", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "writing_quality", "task_automation"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["training", "reliable_citations"]}, {"id": "DEMO-002", "date": "2030-02-14", "lab": "Physical sciences group 19", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis", "ideation"], "reported_benefit": ["time_saving", "writing_quality"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-043", "date": "2030-02-14", "lab": "Engineering group 25", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["time_saving", "learning_support", "writing_quality"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "training"]}, {"id": "DEMO-054", "date": "2030-02-14", "lab": "Computing group 19", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L0", "ai_attitude": "negative", "ai_tools": ["image_analysis_tool"], "research_stage": ["coding", "data_analysis", "writing", "validation"], "reported_benefit": ["time_saving", "writing_quality", "task_automation"], "main_barrier": ["cost"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-097", "date": "2030-02-15", "lab": "Physical sciences group 07", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "data_analysis"], "reported_benefit": ["time_saving", "learning_support", "writing_quality"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-090", "date": "2030-02-18", "lab": "Social sciences group 02", "faculty": "Social sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "secretary", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["ideation"], "reported_benefit": ["time_saving", "writing_quality", "task_automation", "error_detection"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-030", "date": "2030-02-20", "lab": "Computing group 19", "faculty": "Computing", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["not_reported"], "reported_benefit": ["time_saving", "error_detection"], "main_barrier": ["skills_gap", "cost"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-072", "date": "2030-02-20", "lab": "Life sciences group 17", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["coding", "ideation"], "reported_benefit": ["not_reported"], "main_barrier": ["skills_gap"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-087", "date": "2030-02-21", "lab": "Engineering group 21", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "coding", "writing"], "reported_benefit": ["task_automation"], "main_barrier": ["reproducibility", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "analysis_automation"]}, {"id": "DEMO-038", "date": "2030-02-22", "lab": "Computing group 19", "faculty": "Computing", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["coding", "data_analysis", "ideation"], "reported_benefit": ["writing_quality"], "main_barrier": ["reproducibility"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-063", "date": "2030-02-22", "lab": "Social sciences group 08", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool", "institution_hosted_model", "image_analysis_tool"], "research_stage": ["coding", "data_analysis", "writing"], "reported_benefit": ["not_reported"], "main_barrier": ["reliability", "reproducibility"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "training"]}, {"id": "DEMO-083", "date": "2030-02-25", "lab": "Humanities group 03", "faculty": "Humanities", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "validation"], "reported_benefit": ["time_saving", "learning_support", "writing_quality"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-086", "date": "2030-02-25", "lab": "Life sciences group 15", "faculty": "Life sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis", "ideation"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality", "cost", "reproducibility"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-099", "date": "2030-02-26", "lab": "Life sciences group 01", "faculty": "Life sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["not_reported"], "main_barrier": ["reliability", "skills_gap"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai", "reliable_citations"]}, {"id": "DEMO-109", "date": "2030-02-26", "lab": "Engineering group 04", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["literature_search_tool", "image_analysis_tool"], "research_stage": ["literature_review", "writing"], "reported_benefit": ["time_saving", "writing_quality", "task_automation", "error_detection"], "main_barrier": ["confidentiality", "cost"], "desired_ai_capability": ["training"]}, {"id": "DEMO-019", "date": "2030-02-28", "lab": "Social sciences group 08", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "data_analysis", "writing", "experimental_design"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality", "reliability", "cost", "reproducibility"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-028", "date": "2030-02-28", "lab": "Engineering group 08", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["institution_hosted_model"], "research_stage": ["writing", "ideation"], "reported_benefit": ["learning_support"], "main_barrier": ["reliability", "skills_gap", "integration_effort"], "desired_ai_capability": ["research_data_management", "training"]}, {"id": "DEMO-059", "date": "2030-02-28", "lab": "Physical sciences group 10", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing", "validation"], "reported_benefit": ["learning_support"], "main_barrier": ["confidentiality", "cost", "reproducibility"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-075", "date": "2030-02-28", "lab": "Social sciences group 08", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "local_open_model", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "writing", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "error_detection"], "main_barrier": ["confidentiality", "skills_gap"], "desired_ai_capability": ["reliable_citations"]}, {"id": "DEMO-062", "date": "2030-03-01", "lab": "Social sciences group 14", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "muse", "ai_delegation": "L0", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["literature_review", "writing", "validation"], "reported_benefit": ["not_reported"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-107", "date": "2030-03-01", "lab": "Engineering group 19", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "lab_partner", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["not_reported"], "research_stage": ["validation"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["confidentiality", "cost"], "desired_ai_capability": ["research_data_management", "training", "analysis_automation"]}, {"id": "DEMO-010", "date": "2030-03-04", "lab": "Life sciences group 04", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "image_analysis_tool"], "research_stage": ["literature_review", "writing", "ideation"], "reported_benefit": ["learning_support", "writing_quality"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-014", "date": "2030-03-04", "lab": "Engineering group 21", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool", "image_analysis_tool"], "research_stage": ["literature_review", "data_analysis"], "reported_benefit": ["time_saving", "error_detection"], "main_barrier": ["reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["research_data_management", "reliable_citations"]}, {"id": "DEMO-009", "date": "2030-03-05", "lab": "Social sciences group 15", "faculty": "Social sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "writing"], "reported_benefit": ["learning_support"], "main_barrier": ["confidentiality", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai", "reliable_citations"]}, {"id": "DEMO-020", "date": "2030-03-05", "lab": "Computing group 18", "faculty": "Computing", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "unknown", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["data_analysis", "writing"], "reported_benefit": ["time_saving"], "main_barrier": ["reliability", "cost", "reproducibility"], "desired_ai_capability": ["research_data_management", "analysis_automation"]}, {"id": "DEMO-061", "date": "2030-03-05", "lab": "Physical sciences group 17", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["literature_review", "coding", "validation"], "reported_benefit": ["time_saving", "learning_support", "writing_quality"], "main_barrier": ["cost", "reproducibility"], "desired_ai_capability": ["research_data_management", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-115", "date": "2030-03-05", "lab": "Life sciences group 17", "faculty": "Life sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "local_open_model"], "research_stage": ["literature_review", "coding", "writing", "ideation"], "reported_benefit": ["time_saving", "learning_support", "error_detection"], "main_barrier": ["cost"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-008", "date": "2030-03-08", "lab": "Physical sciences group 01", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["coding_assistant", "literature_search_tool", "local_open_model", "image_analysis_tool"], "research_stage": ["data_analysis", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "task_automation"], "main_barrier": ["confidentiality", "reliability", "reproducibility"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-017", "date": "2030-03-08", "lab": "Computing group 07", "faculty": "Computing", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "local_open_model"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["learning_support", "error_detection"], "main_barrier": ["confidentiality", "reliability", "reproducibility"], "desired_ai_capability": ["training", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-044", "date": "2030-03-08", "lab": "Physical sciences group 13", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis"], "reported_benefit": ["task_automation"], "main_barrier": ["confidentiality", "reliability", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-021", "date": "2030-03-12", "lab": "Life sciences group 13", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "secretary", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["time_saving"], "main_barrier": ["confidentiality", "reliability", "skills_gap"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-037", "date": "2030-03-12", "lab": "Life sciences group 24", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["literature_review", "data_analysis", "writing"], "reported_benefit": ["time_saving", "learning_support", "task_automation"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["training"]}, {"id": "DEMO-066", "date": "2030-03-12", "lab": "Physical sciences group 14", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "institution_hosted_model"], "research_stage": ["coding", "data_analysis", "experimental_design"], "reported_benefit": ["learning_support", "writing_quality"], "main_barrier": ["confidentiality", "reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-078", "date": "2030-03-13", "lab": "Physical sciences group 24", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "secretary", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["institution_hosted_model"], "research_stage": ["coding", "writing", "ideation", "validation"], "reported_benefit": ["learning_support"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["analysis_automation", "reliable_citations"]}, {"id": "DEMO-117", "date": "2030-03-13", "lab": "Life sciences group 25", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "coding_assistant", "image_analysis_tool"], "research_stage": ["literature_review", "coding", "writing", "ideation"], "reported_benefit": ["learning_support", "writing_quality", "task_automation"], "main_barrier": ["not_reported"], "desired_ai_capability": ["research_data_management", "analysis_automation"]}, {"id": "DEMO-049", "date": "2030-03-15", "lab": "Social sciences group 07", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["image_analysis_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["writing_quality"], "main_barrier": ["confidentiality", "skills_gap"], "desired_ai_capability": ["analysis_automation"]}, {"id": "DEMO-001", "date": "2030-03-18", "lab": "Life sciences group 03", "faculty": "Life sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["coding_assistant", "literature_search_tool"], "research_stage": ["literature_review", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "task_automation"], "main_barrier": ["reproducibility"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-015", "date": "2030-03-18", "lab": "Physical sciences group 23", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "coding", "data_analysis", "writing"], "reported_benefit": ["time_saving", "task_automation", "error_detection"], "main_barrier": ["reliability"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-024", "date": "2030-03-18", "lab": "Engineering group 25", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool", "institution_hosted_model", "image_analysis_tool"], "research_stage": ["data_analysis", "writing"], "reported_benefit": ["task_automation"], "main_barrier": ["cost", "reproducibility", "integration_effort"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-089", "date": "2030-03-18", "lab": "Life sciences group 10", "faculty": "Life sciences", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "librarian", "ai_delegation": "L3", "ai_attitude": "mixed", "ai_tools": ["coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "writing"], "reported_benefit": ["learning_support", "writing_quality"], "main_barrier": ["reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-096", "date": "2030-03-18", "lab": "Social sciences group 03", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "lab_partner", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["coding_assistant", "literature_search_tool"], "research_stage": ["writing"], "reported_benefit": ["task_automation"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai", "training"]}, {"id": "DEMO-101", "date": "2030-03-18", "lab": "Physical sciences group 09", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant"], "research_stage": ["coding"], "reported_benefit": ["time_saving", "learning_support", "error_detection"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["research_data_management", "analysis_automation"]}, {"id": "DEMO-116", "date": "2030-03-19", "lab": "Social sciences group 08", "faculty": "Social sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["literature_review", "coding", "data_analysis", "writing", "ideation"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["confidentiality", "skills_gap"], "desired_ai_capability": ["research_data_management", "analysis_automation", "reliable_citations"]}, {"id": "DEMO-088", "date": "2030-03-20", "lab": "Engineering group 18", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "writing"], "reported_benefit": ["writing_quality", "error_detection"], "main_barrier": ["reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-003", "date": "2030-03-21", "lab": "Life sciences group 10", "faculty": "Life sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L3", "ai_attitude": "positive", "ai_tools": ["coding_assistant"], "research_stage": ["coding", "ideation"], "reported_benefit": ["time_saving"], "main_barrier": ["reliability", "skills_gap", "cost", "reproducibility"], "desired_ai_capability": ["research_data_management", "training", "reliable_citations"]}, {"id": "DEMO-016", "date": "2030-03-21", "lab": "Engineering group 13", "faculty": "Engineering", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool", "image_analysis_tool"], "research_stage": ["writing"], "reported_benefit": ["learning_support", "task_automation", "error_detection"], "main_barrier": ["confidentiality", "skills_gap", "reproducibility"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-060", "date": "2030-03-21", "lab": "Physical sciences group 13", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "microscope", "ai_delegation": "L0", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model"], "research_stage": ["data_analysis", "writing"], "reported_benefit": ["error_detection"], "main_barrier": ["confidentiality", "reliability", "skills_gap", "reproducibility"], "desired_ai_capability": ["research_data_management", "secure_hosted_ai"]}, {"id": "DEMO-046", "date": "2030-03-22", "lab": "Engineering group 03", "faculty": "Engineering", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["not_reported"], "research_stage": ["literature_review", "coding", "writing", "experimental_design"], "reported_benefit": ["time_saving", "task_automation"], "main_barrier": ["confidentiality", "reliability"], "desired_ai_capability": ["training", "analysis_automation"]}, {"id": "DEMO-112", "date": "2030-03-22", "lab": "Physical sciences group 05", "faculty": "Physical sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model", "image_analysis_tool"], "research_stage": ["literature_review", "coding"], "reported_benefit": ["time_saving", "learning_support"], "main_barrier": ["reliability", "integration_effort"], "desired_ai_capability": ["secure_hosted_ai"]}, {"id": "DEMO-105", "date": "2030-03-25", "lab": "Computing group 20", "faculty": "Computing", "roles": ["technical_staff"], "role_groups": ["technical_staff"], "ai_role": "muse", "ai_delegation": "L0", "ai_attitude": "positive", "ai_tools": ["general_chatbot"], "research_stage": ["literature_review", "writing", "ideation", "experimental_design"], "reported_benefit": ["task_automation", "error_detection"], "main_barrier": ["confidentiality"], "desired_ai_capability": ["training", "analysis_automation"]}, {"id": "DEMO-051", "date": "2030-03-26", "lab": "Physical sciences group 25", "faculty": "Physical sciences", "roles": ["scientist_postdoc"], "role_groups": ["scientist_postdoc"], "ai_role": "librarian", "ai_delegation": "L0", "ai_attitude": "negative", "ai_tools": ["not_reported"], "research_stage": ["coding", "data_analysis", "writing", "validation"], "reported_benefit": ["learning_support", "task_automation"], "main_barrier": ["reliability", "skills_gap"], "desired_ai_capability": ["research_data_management", "training"]}, {"id": "DEMO-093", "date": "2030-03-26", "lab": "Computing group 12", "faculty": "Computing", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "librarian", "ai_delegation": "L4", "ai_attitude": "positive", "ai_tools": ["institution_hosted_model", "local_open_model"], "research_stage": ["literature_review", "coding", "writing", "experimental_design"], "reported_benefit": ["time_saving", "learning_support", "writing_quality"], "main_barrier": ["confidentiality", "reliability", "integration_effort"], "desired_ai_capability": ["not_reported"]}, {"id": "DEMO-077", "date": "2030-03-27", "lab": "Physical sciences group 09", "faculty": "Physical sciences", "roles": ["professor"], "role_groups": ["professor"], "ai_role": "muse", "ai_delegation": "L2", "ai_attitude": "negative", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["coding", "experimental_design"], "reported_benefit": ["learning_support", "writing_quality", "task_automation", "error_detection"], "main_barrier": ["confidentiality", "skills_gap", "reproducibility"], "desired_ai_capability": ["training"]}, {"id": "DEMO-069", "date": "2030-03-29", "lab": "Engineering group 09", "faculty": "Engineering", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "secretary", "ai_delegation": "L2", "ai_attitude": "positive", "ai_tools": ["general_chatbot", "literature_search_tool"], "research_stage": ["data_analysis", "writing", "ideation", "experimental_design"], "reported_benefit": ["learning_support", "writing_quality"], "main_barrier": ["reliability"], "desired_ai_capability": ["research_data_management"]}, {"id": "DEMO-091", "date": "2030-03-29", "lab": "Social sciences group 05", "faculty": "Social sciences", "roles": ["doctoral"], "role_groups": ["doctoral"], "ai_role": "librarian", "ai_delegation": "L1", "ai_attitude": "mixed", "ai_tools": ["general_chatbot", "institution_hosted_model"], "research_stage": ["literature_review", "coding", "ideation", "experimental_design"], "reported_benefit": ["time_saving", "writing_quality"], "main_barrier": ["confidentiality", "cost", "integration_effort"], "desired_ai_capability": ["analysis_automation"]}], "labs": {}, "labs_per_faculty": {"Engineering": 30, "Life sciences": 28, "Physical sciences": 26, "Computing": 20, "Social sciences": 16, "Humanities": 6}, "fields": {"ai_role": {"policy": "closed", "order": ["secretary", "librarian", "microscope", "muse", "lab_partner"], "definitions": {}}, "ai_delegation": {"policy": "closed", "order": ["L0", "L1", "L2", "L3", "L4", "unknown"], "definitions": {"L0": "No AI is used.", "L1": "Researcher directs; AI executes precise requests.", "L2": "Researcher and AI work on the task together.", "L3": "AI leads and consults the researcher.", "L4": "AI works alone; researcher approves key steps.", "unknown": "Could not be classified."}}, "ai_attitude": {"policy": "closed", "order": ["positive", "mixed", "negative"], "definitions": {}}, "ai_tools": {"policy": "open", "order": ["general_chatbot", "coding_assistant", "literature_search_tool", "institution_hosted_model", "local_open_model", "image_analysis_tool"], "definitions": {}}, "research_stage": {"policy": "open", "order": ["literature_review", "coding", "data_analysis", "writing", "ideation", "experimental_design", "validation"], "definitions": {}}, "reported_benefit": {"policy": "open", "order": ["time_saving", "learning_support", "writing_quality", "task_automation", "error_detection"], "definitions": {}}, "main_barrier": {"policy": "open", "order": ["confidentiality", "reliability", "skills_gap", "cost", "reproducibility", "integration_effort"], "definitions": {}}, "desired_ai_capability": {"policy": "open", "order": ["research_data_management", "secure_hosted_ai", "training", "analysis_automation", "reliable_citations"], "definitions": {}}}, "faculties": ["Engineering", "Life sciences", "Physical sciences", "Computing", "Social sciences", "Humanities"], "role_groups": ["professor", "scientist_postdoc", "doctoral", "technical_staff"]};
+const MIN_N = 5; // groups smaller than this are hidden
+
+// ---------- labels ----------
+const NAMES = { not_reported: "Not reported", scientist_postdoc: "Scientist / postdoc", secure_hosted_ai: "Secure hosted AI" };
+const label = v => NAMES[v] || (/^L\d$/.test(v) || /^[A-Z]+$/.test(v) ? v
+  : (v.charAt(0).toUpperCase() + v.slice(1)).replace(/_/g, " ").replace(/\b(ai|Ai)\b/g, "AI").replace(/\b(cad|gpu|nmr|eln|gui)\b/gi, m => m.toUpperCase()));
+const pct = x => (x * 100).toFixed(x > 0 && x < 0.1 ? 1 : 0) + "%";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+const arr = v => Array.isArray(v) ? v : [v];
+
+// ---------- tooltip ----------
+const tip = document.getElementById("tip");
+function attachTip(node, value, lines) {
+  node.tabIndex = 0;
+  const show = (x, y) => {
+    tip.replaceChildren(el("div", "tv", value), ...lines.map(l => el("div", "tl", l)));
+    tip.style.display = "block";
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.min(x + 14, innerWidth - r.width - 8) + "px";
+    tip.style.top = Math.min(y + 14, innerHeight - r.height - 8) + "px";
+  };
+  node.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  node.addEventListener("pointerleave", () => tip.style.display = "none");
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left, r.bottom); });
+  node.addEventListener("blur", () => tip.style.display = "none");
+}
+
+// ---------- filters ----------
+const allDates = DATA.interviews.map(d => d.date).sort();
+const maxDate = allDates[allDates.length - 1];
+const state = { preset: "all", from: allDates[0], to: maxDate, faculties: new Set(), role: "", search: "", sort: ["date", -1] };
+
+function daysBefore(iso, n) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - n + 1); return d.toISOString().slice(0, 10); }
+function filtered() {
+  let from = state.from, to = state.to;
+  if (state.preset === "all") { from = "0000"; to = "9999"; }
+  else if (state.preset !== "custom") { from = daysBefore(maxDate, +state.preset); to = maxDate; }
+  return DATA.interviews.filter(d => d.date >= from && d.date <= to
+    && (!state.faculties.size || state.faculties.has(d.faculty))
+    && (!state.role || d.role_groups.includes(state.role)));
+}
+
+const facBox = document.getElementById("fFaculty");
+DATA.faculties.forEach(f => {
+  const b = el("button", "chip", f); b.type = "button"; b.setAttribute("aria-pressed", "false");
+  b.onclick = () => { state.faculties.has(f) ? state.faculties.delete(f) : state.faculties.add(f);
+    b.setAttribute("aria-pressed", state.faculties.has(f)); render(); };
+  facBox.append(b);
+});
+const roleSel = document.getElementById("fRole");
+DATA.role_groups.filter(g => DATA.interviews.some(d => d.role_groups.includes(g))).forEach(g => roleSel.append(new Option(label(g), g)));
+roleSel.onchange = () => { state.role = roleSel.value; render(); };
+const preset = document.getElementById("fPreset"), fFrom = document.getElementById("fFrom"), fTo = document.getElementById("fTo");
+fFrom.value = state.from; fTo.value = state.to; fFrom.min = fTo.min = allDates[0]; fFrom.max = fTo.max = maxDate;
+preset.onchange = () => { state.preset = preset.value; fFrom.hidden = fTo.hidden = preset.value !== "custom"; render(); };
+fFrom.onchange = () => { state.from = fFrom.value; render(); };
+fTo.onchange = () => { state.to = fTo.value; render(); };
+document.getElementById("fReset").onclick = () => {
+  state.preset = "all"; preset.value = "all"; fFrom.hidden = fTo.hidden = true; state.faculties.clear(); state.role = ""; roleSel.value = "";
+  facBox.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", "false")); render(); };
+document.getElementById("tSearch").oninput = e => { state.search = e.target.value.toLowerCase(); renderTable(visible()); };
+document.getElementById("themeBtn").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark"; render(); };
+
+const visible = () => { const r = filtered(); return r.length < MIN_N ? [] : r; };
+
+// ---------- counting ----------
+function countField(rows, field) {
+  const c = new Map();
+  rows.forEach(d => new Set(arr(d[field])).forEach(v => c.set(v, (c.get(v) || 0) + 1)));
+  return c;
+}
+function orderedItems(field, counts, n) {
+  const f = DATA.fields[field];
+  let keys = [...counts.keys()];
+  if (f.policy === "closed") keys.sort((a, b) => f.order.indexOf(a) - f.order.indexOf(b));
+  else keys.sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
+  return keys.map(k => ({ key: k, n: counts.get(k), share: n ? counts.get(k) / n : 0 }));
+}
+const isMissing = k => k === "not_reported" || k === "unknown" || k === "unclear";
+
+// ---------- charts ----------
+function hbars(box, items, n, opts = {}) {
+  box.replaceChildren();
+  if (!items.length) { box.append(el("div", "empty", "No data for this selection.")); return; }
+  const max = Math.max(...items.map(i => i.share)) || 1;
+  const g = el("div", "hbars");
+  items.forEach(it => {
+    const lab = el("div", "lab", opts.labelFn ? opts.labelFn(it) : label(it.key)); lab.title = lab.textContent;
+    const track = el("div", "track hit");
+    const bar = el("div", "bar" + (isMissing(it.key) ? " muted" : ""));
+    bar.style.width = `${(it.share / (opts.max || max)) * 100}%`;
+    bar.append(el("span", "val", opts.valueFn ? opts.valueFn(it) : `${pct(it.share)} · ${it.n}`));
+    const inner = el("div", "inner"); inner.append(bar); track.append(inner);
+    attachTip(track, opts.valueFn ? opts.valueFn(it) : pct(it.share),
+      opts.tipFn ? opts.tipFn(it) : [label(it.key), `${it.n} of ${n} interviews`]);
+    g.append(lab, track);
+  });
+  box.append(g);
+}
+
+function multiCard(field, rows, n) {
+  const box = document.getElementById("c_" + field);
+  const counts = countField(rows, field);
+  const missing = counts.get("not_reported") || 0; counts.delete("not_reported");
+  const items = orderedItems(field, counts, n);
+  const expanded = box.dataset.expanded === "1", TOP = 10;
+  const inner = el("div"); box.replaceChildren(inner);
+  hbars(inner, expanded ? items : items.slice(0, TOP), n);
+  const foot = el("div", "foot");
+  if (items.length > TOP) {
+    const b = el("button", "linkbtn", expanded ? "Show top 10" : `Show all ${items.length}`); b.type = "button";
+    b.onclick = () => { box.dataset.expanded = expanded ? "0" : "1"; multiCard(field, rows, n); };
+    foot.append(b);
+  }
+  if (missing) foot.append(el("span", null, `${missing} interview${missing > 1 ? "s" : ""} not reported`));
+  foot.append(el("span", "note", "An interview can mention several, so shares add up to more than 100%."));
+  box.append(foot);
+}
+
+function vbars(box, items, opts = {}) {
+  box.replaceChildren();
+  if (!items.length) { box.append(el("div", "empty", "No data for this selection.")); return; }
+  const max = Math.max(...items.map(i => i.n)) || 1;
+  const bars = el("div", "vbars"), axis = el("div", "vaxis");
+  const every = Math.ceil(items.length / (opts.maxLabels || 99));
+  items.forEach((it, i) => {
+    const col = el("div", "col hit");
+    if (opts.topLabels !== false && it.n) col.append(el("div", "top", it.n));
+    const b = el("div", "bar" + (isMissing(it.key) ? " muted" : "")); b.style.height = (it.n / max * 100) * 0.86 + "%";
+    col.append(b);
+    attachTip(col, `${it.n} interview${it.n === 1 ? "" : "s"}`, opts.tipFn ? opts.tipFn(it) : [label(it.key)]);
+    bars.append(col);
+    axis.append(el("div", null, i % every === 0 ? (opts.axisFn ? opts.axisFn(it) : label(it.key)) : ""));
+  });
+  box.append(bars, axis);
+}
+
+function weekStart(iso) { const d = new Date(iso + "T00:00:00Z"); const wd = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wd); return d.toISOString().slice(0, 10); }
+function renderWeeks(rows) {
+  const box = document.getElementById("cWeeks");
+  const all = DATA.interviews.map(d => weekStart(d.date));
+  const first = all.sort()[0], last = weekStart(maxDate);
+  const c = new Map(); rows.forEach(d => { const w = weekStart(d.date); c.set(w, (c.get(w) || 0) + 1); });
+  const items = []; const d = new Date(first + "T00:00:00Z");
+  while (d.toISOString().slice(0, 10) <= last) { const k = d.toISOString().slice(0, 10); items.push({ key: k, n: c.get(k) || 0 }); d.setUTCDate(d.getUTCDate() + 7); }
+  const fmt = k => new Date(k + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  vbars(box, items, { axisFn: it => fmt(it.key), tipFn: it => ["Week of " + fmt(it.key)], maxLabels: innerWidth < 600 ? 5 : 12 });
+}
+
+function renderAttitude(rows) {
+  const box = document.getElementById("cAttitude"); box.replaceChildren();
+  const cats = [["positive", "--pos"], ["mixed", "--mid"], ["negative", "--neg"]];
+  const lg = el("div", "legend");
+  cats.forEach(([k, v]) => { const s = el("span"); const i = el("i"); i.style.background = css(v); s.append(i, label(k)); lg.append(s); });
+  box.append(lg);
+  const grid = el("div", "stack-rows");
+  const groups = [["All", rows], ...DATA.faculties.map(f => [f, rows.filter(d => d.faculty === f)])].filter(([, r]) => r.length >= MIN_N);
+  groups.forEach(([name, r]) => {
+    const st = el("div", "stack");
+    cats.forEach(([k, v]) => {
+      const n = r.filter(d => d.ai_attitude === k).length; if (!n) return;
+      const seg = el("div", "seg hit"); seg.style.flex = n; seg.style.background = css(v);
+      attachTip(seg, pct(n / r.length), [`${label(k)} · ${name}`, `${n} of ${r.length} interviews`]);
+      st.append(seg);
+    });
+    const pos = r.filter(d => d.ai_attitude === "positive").length;
+    grid.append(el("div", "lab", name), st, el("div", "val", "n=" + r.length));
+    grid.lastChild.style.cssText = "font-size:12px;color:var(--text-secondary)";
+    grid.children[grid.children.length - 3].style.cssText = "font-size:13px;text-align:right" + (name === "All" ? ";font-weight:600" : "");
+  });
+  box.append(grid);
+  const hid = DATA.faculties.filter(f => { const k = rows.filter(d => d.faculty === f).length; return k && k < MIN_N; });
+  if (hid.length) box.append(el("div", "foot", `Hidden, fewer than ${MIN_N} interviews: ${hid.join(", ")}.`));
+}
+
+function renderCoverage(rows) {
+  const box = document.getElementById("cCoverage");
+  const facs = DATA.faculties.filter(f => DATA.labs_per_faculty[f] && (!state.faculties.size || state.faculties.has(f)));
+  const items = facs.map(f => {
+    const labs = new Set(rows.filter(d => d.faculty === f).map(d => d.lab)).size;
+    const listed = DATA.labs_per_faculty[f];
+    return { key: f, n: labs, listed, share: labs / listed };
+  });
+  hbars(box, items, rows.length, {
+    labelFn: it => it.key, valueFn: it => `${pct(it.share)} · ${it.n} / ${it.listed}`,
+    tipFn: it => [`${it.key}: ${it.n} of ${it.listed} groups interviewed`], max: 1 });
+}
+
+function seqColor(t) {
+  const ramp = css("--seq").split(",").map(s => s.trim());
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (t <= 0) return { bg: "transparent", fg: css("--text-tertiary") };
+  const i = Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1)));
+  return { bg: ramp[i], fg: i >= 7 ? "#ffffff" : (dark ? "#191919" : "#191919") };
+}
+
+const hmField = document.getElementById("hmField"), hmBy = document.getElementById("hmBy");
+Object.keys(DATA.fields).forEach(f => hmField.append(new Option(
+  { ai_role: "Role AI plays", ai_delegation: "Delegation level", ai_attitude: "Attitude", ai_adoption_in_lab: "Adoption in the lab",
+    research_type: "Research type", ai_tools: "AI tools", research_stage: "Research stages", reported_benefit: "Benefits",
+    desired_ai_capability: "Desired capabilities", main_barrier: "Barriers" }[f] || label(f), f)));
+hmField.value = "main_barrier";
+hmField.onchange = hmBy.onchange = () => renderHeat(visible());
+
+function renderHeat(rows) {
+  const box = document.getElementById("cHeat"); box.replaceChildren();
+  const field = hmField.value, by = hmBy.value;
+  const colKey = d => by === "role_group" ? d.role_groups : [d[by]];
+  let cols = by === "faculty" ? DATA.faculties : by === "role_group" ? DATA.role_groups : DATA.fields[by].order;
+  const size = c => rows.filter(d => colKey(d).includes(c)).length;
+  const small = cols.filter(c => size(c) && size(c) < MIN_N);
+  cols = cols.filter(c => size(c) >= MIN_N);
+  if (hmField.value === by) { box.append(el("div", "empty", "Pick two different fields.")); return; }
+  const counts = countField(rows, field); if (DATA.fields[field].policy === "open") counts.delete("not_reported");
+  const rowsItems = orderedItems(field, counts, rows.length).slice(0, 15);
+  if (!rowsItems.length || !cols.length) { box.append(el("div", "empty", "No data for this selection.")); return; }
+  const colN = Object.fromEntries(cols.map(c => [c, rows.filter(d => colKey(d).includes(c)).length]));
+  const t = el("table", "hm"); const head = el("tr"); head.append(el("th"));
+  cols.forEach(c => { const th = el("th", null, label(c)); th.append(el("div", null, "n=" + colN[c])); th.lastChild.style.cssText = "font-size:11px;color:var(--text-tertiary)"; head.append(th); });
+  t.append(head);
+  rowsItems.forEach(it => {
+    const tr = el("tr"); const th = el("th", "rowh", label(it.key)); th.title = th.textContent; tr.append(th);
+    cols.forEach(c => {
+      const inCol = rows.filter(d => colKey(d).includes(c));
+      const k = inCol.filter(d => arr(d[field]).includes(it.key)).length;
+      const share = colN[c] ? k / colN[c] : 0;
+      const { bg, fg } = seqColor(share);
+      const td = el("td", null, k ? pct(share) : "–"); td.style.background = bg; td.style.color = fg;
+      attachTip(td, pct(share), [`${label(it.key)} · ${label(c)}`, `${k} of ${colN[c]} interviews`]);
+      tr.append(td);
+    });
+    t.append(tr);
+  });
+  box.append(t);
+  if (small.length) box.append(el("div", "foot", `Hidden, fewer than ${MIN_N} interviews: ${small.map(label).join(", ")}.`));
+  if (Object.values(colN).some(n => n < 10)) box.append(el("div", "foot", "Columns with fewer than 10 interviews give unstable percentages."));
+}
+
+const COLS = [["id", "ID"], ["date", "Date"], ["lab", "Group"], ["faculty", "Domain"], ["roles", "Role"], ["ai_attitude", "Attitude"],
+  ["ai_delegation", "Delegation"], ["ai_role", "AI role"], ["ai_tools", "Tools"], ["main_barrier", "Barriers"]];
+function renderTable(rows) {
+  const t = document.getElementById("tbl"); t.replaceChildren();
+  const show = v => arr(v).filter(x => x !== "not_reported").map(label).join(", ");
+  let r = rows;
+  if (state.search) r = r.filter(d => [d.id, d.lab, (DATA.labs[d.lab] || {}).name || "", ...COLS.map(([k]) => arr(d[k]).join(" "))]
+    .join(" ").toLowerCase().replace(/_/g, " ").includes(state.search));
+  const [sk, dir] = state.sort;
+  r = [...r].sort((a, b) => (arr(a[sk]).join() > arr(b[sk]).join() ? 1 : -1) * dir);
+  const head = el("tr");
+  COLS.forEach(([k, name]) => { const th = el("th", null, name + (k === sk ? (dir > 0 ? " ↑" : " ↓") : ""));
+    th.onclick = () => { state.sort = [k, k === sk ? -dir : 1]; renderTable(rows); }; head.append(th); });
+  const thead = el("thead"); thead.append(head); t.append(thead);
+  const tb = el("tbody");
+  r.forEach(d => { const tr = el("tr");
+    COLS.forEach(([k]) => { const td = el("td", null, k === "id" || k === "date" || k === "lab" || k === "faculty" ? d[k] : show(d[k]));
+      if (k === "lab" && DATA.labs[d.lab]) td.title = DATA.labs[d.lab].name; tr.append(td); });
+    tb.append(tr); });
+  t.append(tb);
+  if (!r.length) { const tr = el("tr"); const td = el("td", "empty", "No interviews match."); td.colSpan = COLS.length; tr.append(td); tb.append(tr); }
+}
+
+function kpi(v, l, s) { const k = el("div", "kpi"); k.append(el("div", "v", v), el("div", "l", l)); if (s) k.append(el("div", "s", s)); return k; }
+function render() {
+  let rows = filtered(); const matched = rows.length;
+  if (matched < MIN_N) rows = [];
+  const n = rows.length;
+  document.getElementById("meta").textContent = `Data as of ${maxDate} · seed ${DATA.seed} · ${DATA.interviews.length} interviews in total`;
+  const notice = document.getElementById("notice"); notice.replaceChildren();
+  if (n > 0 && n < 10) notice.append(el("div", "notice", `Only ${n} interview${n > 1 ? "s" : ""} match these filters. Percentages are unstable at this size.`));
+  if (n === 0) notice.append(el("div", "notice", matched ? `Fewer than ${MIN_N} interviews match, so results are hidden. Widen the filters.` : "No interviews match these filters."));
+
+  const labs = new Set(rows.map(d => d.lab)).size;
+  const att = k => n ? pct(rows.filter(d => d.ai_attitude === k).length / n) : "–";
+  const known = rows.filter(d => /^L\d$/.test(d.ai_delegation));
+  const l2 = known.length ? pct(known.filter(d => +d.ai_delegation[1] >= 2).length / known.length) : "–";
+  document.getElementById("kpis").replaceChildren(
+    kpi(n, "Interviews", n === DATA.interviews.length ? "all interviews" : `of ${DATA.interviews.length}`),
+    kpi(labs, "Groups interviewed", (k => `${k} domain${k === 1 ? "" : "s"}`)(new Set(rows.map(d => d.faculty)).size)),
+    kpi(att("positive"), "Positive about AI", `${att("mixed")} mixed · ${att("negative")} negative`),
+    kpi(l2, "Delegate at L2 or above", `of ${known.length} with a known level`));
+
+  renderWeeks(rows); renderAttitude(rows); renderCoverage(rows);
+  const dItems = orderedItems("ai_delegation", countField(rows, "ai_delegation"), n);
+  vbars(document.getElementById("cDelegation"), dItems, { tipFn: it => [label(it.key), (DATA.fields.ai_delegation.definitions[it.key] || ""), `${pct(it.share)} of ${n} interviews`].filter(Boolean) });
+  hbars(document.getElementById("cRole"), orderedItems("ai_role", countField(rows, "ai_role"), n).sort((a, b) => isMissing(a.key) - isMissing(b.key) || b.n - a.n), n);
+  ["ai_tools", "research_stage", "reported_benefit", "main_barrier", "desired_ai_capability"].forEach(f => multiCard(f, rows, n));
+  renderHeat(rows); renderTable(rows);
+}
+render();
+</script>
+</body>
+</html>

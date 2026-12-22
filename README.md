@@ -1,15 +1,21 @@
-# Synthetic research-data catalogue practice
+# Parissa Alavi: portfolio website
 
-These are fictional text files, not real microscopy images or EPFL data.
-Use Python 3.9+ with the standard library sqlite3 module.
+Static site (HTML, CSS, JavaScript) for https://parissa-alavi.github.io/. No build step is needed.
 
-1. Extract the ZIP into a new directory.
-2. Open a terminal in that directory.
-3. Run `python build_catalogue.py`.
-4. Run `python query_catalogue.py`.
+| File | Content |
+|---|---|
+| `index.html`, `fr.html` | Homepage with the project dashboard, in English and French |
+| `projects.html` | Details of every project |
+| `trapped-pockets.html` | Case study of the Zenodo dataset |
+| `cv.html`, `assets/Parissa_Alavi_CV.pdf` | Web and PDF CV |
+| `demo/` | Interview dashboard with invented data, and the script that generates the data |
 
-Expected: control=2, treated=1, and three OK checksum messages.
-Edit raw/a.txt and rerun the query; it should report CHANGED.
-The importer refuses to overwrite catalogue.sqlite. To repeat the whole exercise, extract a fresh copy into a new directory.
+**Never put real interview data in this repository.**
 
-The exercise illustrates relationships, metadata validation, parameterised SQL and integrity checks. It does not implement user authentication, multi-user access, production backups or real microscope formats.
+## Preview
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
